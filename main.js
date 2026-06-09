@@ -24,13 +24,13 @@ async function main() {
   for (const [_g, node] of store.getNodes(store.dataFactory.variable('g'))) {
     switch (node.termType) {
       case 'NamedNode':
-        console.log(`(${node.value} {"IRI"})`);
+        console.log(`(${termToNode(node)} {"IRI"}[value: "${node.value}"])`);
         break;
       case 'BlankNode':
         console.log(`(${node.value} {"Bnode"})`);
         break;
       case 'Literal':
-        console.log(`(${node.value} {"Literal"}["datatype": "${node.datatype.value}"])`);
+        console.log(`(${termToNode(node)} {"Literal"}["datatype": "${node.datatype.value}", value: "${node.value}"])`);
         break;
     }
   }
@@ -43,12 +43,22 @@ async function main() {
 function encodeTriple(lines, quad, identifier) {
   const p = identifier ? `({"${quad.predicate.value}"} [ in: "${identifier}" ])` : `({"${quad.predicate.value}"})`;
   if (quad.object.termType === 'Quad') {
-    lines.push(`(${quad.subject.value})-${p}->({ tripleterm_id: "${ tripleterm_counter++ }" })`);
+    lines.push(`(${termToNode(quad.subject)})-${p}->({ tripleterm_id: "${ tripleterm_counter++ }" })`);
     encodeTriple(lines, quad.object, tripleterm_counter);
   } else {
     // TODO: this does not distinguish between IRIs, BNodes, and Literals
-    lines.push(`(${quad.subject.value})-${p}->(${quad.object.value})`);
+    lines.push(`(${termToNode(quad.subject)})-${p}->(${termToNode(quad.object)})`);
   }
+}
+
+function termToNode(term) {
+  if (term.termType === 'NamedNode') {
+    const pos = Math.max(term.value.lastIndexOf('/'), term.value.lastIndexOf('#'));
+    return term.value.substring(pos + 1);
+  } else if (term.termType === 'Literal') {
+    return term.value.replaceAll(' ', '_');
+  }
+  return term.value;
 }
 
 main().catch((error) => {
